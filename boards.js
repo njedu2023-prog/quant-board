@@ -163,8 +163,9 @@ function comparison(){
   const diff=rated.filter(([r,s])=>r.cells[2].v!==s.cells[2].v);
   const space=filterRows(c).length-Math.max(filterRows(a).length,filterRows(b).length);
   const row=qs($('panel-dc30'),'.quote')?.offsetHeight||52;
+  // Reserve the panel gap and two headings before fitting compact comparison rows.
   const capacity=matchMedia('(max-width:1019px)').matches?4:
-    space>=3?Math.min(6,Math.floor((space*row-86)/32)):0;
+    space>=3?Math.min(6,Math.floor((space*row-82)/27)):0;
   const preview=diff.slice(0,Math.max(0,capacity));
   const list=compareOpen===true?pairs:compareOpen===null?[]:preview;
   const format=(r,m)=>'<span class="pair-ranks"><span>盈 <b>'+esc(r.cells[m.pr].v)+'</b></span><span>晋 <b>'+esc(r.cells[m.up].v)+'</b></span></span>';
@@ -194,13 +195,17 @@ function summary(b){
   return title(b)+note+cols+(rows.length?rows.map(r=>metric(b,r)).join(''):blank(b))+
     (d?'<div class="bottom"><span>T '+d.t.slice(5)+'　T+1 '+d.u.slice(5)+'</span><a href="#params-'+b.key+'">全部 '+d.heads.length+' 列 '+icon('next')+'</a></div>':'');
 }
+function columnLabel(label){
+  const [title,...notes]=label.split('\n');
+  return esc(title)+(notes.length?'\n<small class="column-note">'+esc(notes.join('\n'))+'</small>':'');
+}
 function table(b){
   const d=b.data,rows=filterRows(b);
   let out=title(b,true);
   if(!d||!rows.length)return out+blank(b);
   const info='<div class="meta"><span>'+esc(d.meta)+'</span><div class="pan" hidden><button data-pan="-1" aria-label="查看左侧参数">'+icon('next')+'</button><button data-pan="1" aria-label="查看右侧参数">'+icon('next')+'</button></div></div>';
   out+=info+(b.cached?'<p class="caution">上次读取 · '+esc(shortTime(b.readAt))+'</p>':'');
-  const head=d.heads.map((h,i)=>'<th scope="col" title="'+esc(h.tip)+'" class="'+(i===(order==='profit'?b.pr:b.up)?'highlight':'')+'">'+esc(h.label)+'</th>').join('');
+  const head=d.heads.map((h,i)=>'<th scope="col" title="'+esc(h.tip)+'" class="'+(i===(order==='profit'?b.pr:b.up)?'highlight':'')+'">'+columnLabel(h.label)+'</th>').join('');
   const body=rows.map(r=>'<tr data-code="'+r.code+'" data-board="'+b.key+'">'+r.cells.map((c,i)=>{
     let v=esc(c.v||'—');
     if(i===1)v='<button class="stock-link">'+esc(r.name)+'</button>'+r.labels.map(q=>'<small class="mark">'+esc(q)+'</small>').join('');
@@ -293,7 +298,7 @@ function showDetail(key,code,day){
     const notes=[...new Set([c.tip,h.tip].flatMap(t=>t?t.split('\n'):[]))].filter(t=>t&&!tipsShown.has(t));
     notes.forEach(t=>tipsShown.add(t));
     const value=(b.key!=='dc30'&&i===2)?riskBadge(r):esc(c.v||'—');
-    return '<div><dt>'+esc(h.label)+'</dt><dd class="'+(i===b.pr+1&&b.key!=='dc30'?'':tsClass(c.v))+'">'+value+'</dd>'+
+    return '<div><dt>'+columnLabel(h.label)+'</dt><dd class="'+(i===b.pr+1&&b.key!=='dc30'?'':tsClass(c.v))+'">'+value+'</dd>'+
       (notes.length?'<details><summary>原榜说明</summary><p>'+esc(notes.join('\n'))+'</p></details>':'')+'</div>';
   }).join('');
   const score=r.cells[b.pr+1].v;
