@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>三榜联看 · DC20 / DC30</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="boards.css">
+<script defer src="boards.js"></script>
+</head>
+<body>
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M20 10a8.2 8.2 0 0 0-15-3m-1 7a8.2 8.2 0 0 0 15 3"/></symbol>
+<symbol id="external" viewBox="0 0 24 24"><path d="M13 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M14 3h7v7m0-7L10 14"/></symbol>
+<symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="columns" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18m6-18v18"/></symbol>
+<symbol id="table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18m-18 6h18M10 9v12"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M5 19v-7m7 7V5m7 14V9" stroke-width="3.5"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 13h5l3-9 4 16 3-9 2 2h3" stroke-width="2.5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5"/></symbol>
+<symbol id="overlap" viewBox="0 0 24 24"><circle cx="9" cy="12" r="7"/><circle cx="15" cy="12" r="7"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+</svg>
+<div class="header"><header class="wrap">
+<div class="brand"><img width="36" height="36" src="mark.svg" alt=""><div>三榜联看<small>QUANT BOARD</small></div></div>
+<nav aria-label="首页区域">
+<a href="#overview" class="active"><svg><use href="#columns"/></svg>同屏总览</a>
+<a href="#parameters"><svg><use href="#table"/></svg>完整参数</a>
+</nav>
+<div class="tools">
+<label class="find"><svg><use href="#search"/></svg><input id="query" type="search" autocomplete="off" placeholder="名称、代码、行业" aria-label="查找前十名中的股票或行业"><kbd>/</kbd></label>
+<button id="reload" class="primary" aria-label="刷新三榜"><svg><use href="#refresh"/></svg><span>刷新</span></button>
+</div>
+</header></div>
+<main id="overview" class="wrap">
+<div class="toolbar">
+<div class="dates">
+<label class="date" title="按信号日查找历史榜单"><svg><use href="#calendar"/></svg><span id="day">最新名单</span><input type="date" id="pick" aria-label="选择信号日"></label>
+<button id="latest" hidden>回到最新</button><div id="dates"></div>
+</div>
+<div class="filters"><button id="duplicates" aria-pressed="false"><svg><use href="#overlap"/></svg>同日重合 <b>—</b></button>
+<div class="seg" role="group" aria-label="三榜排序"><button data-sort="profit" aria-pressed="true">盈利前十</button><button data-sort="promo" aria-pressed="false">晋级前十</button></div></div>
+</div>
+<p id="notice" role="status" hidden></p>
+<div id="anchors"></div>
+<div id="boards" aria-label="三榜同屏"></div>
+<div class="guide"><span>点击股票查看全部参数与原榜说明</span><span id="fresh" aria-live="polite">正在读取公开榜单</span></div>
+<section id="parameters">
+<div class="param-head"><h2>完整参数</h2><span>保留原榜各列 · 可横向滑动</span><button id="export"><svg><use href="#download"/></svg>导出 CSV</button></div>
+<div id="tables"></div>
+</section>
+<footer><span>数据来自 DC20 正式版、DC20 全池版与 DC30 公开榜单。时间均为北京时间。</span><span>榜单和收益仅用于研究与模拟，不代表实际成交。</span></footer>
+</main>
+<dialog id="detail" aria-labelledby="detailname"><form method="dialog"><button aria-label="关闭" class="close"><svg><use href="#close"/></svg></button></form><div id="inside"></div></dialog>
+<noscript>请启用 JavaScript 查看三榜，或直接打开 <a href="/DC20/">正式版</a>、<a href="/DC20/full-pool/">全池版</a>、<a href="/DC30/">DC30</a>。</noscript>
+</body></html>
