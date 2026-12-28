@@ -8,8 +8,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>三榜联看 · DC20 / DC30</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="boards.css">
-<script defer src="boards.js"></script>
+<link rel="stylesheet" href="boards.css?v=2">
+<script defer src="boards.js?v=2"></script>
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -26,6 +26,10 @@
 <symbol id="download" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5"/></symbol>
 <symbol id="overlap" viewBox="0 0 24 24"><circle cx="9" cy="12" r="7"/><circle cx="15" cy="12" r="7"/></symbol>
 <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M21 13A9.5 9.5 0 0 1 11 3 9.2 9.2 0 1 0 21 13Z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="compare-icon" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2.5 7"/></symbol>
 </svg>
 <div class="header"><header class="wrap">
 <div class="brand"><img width="36" height="36" src="mark.svg" alt=""><div>三榜联看<small>QUANT BOARD</small></div></div>
@@ -34,29 +38,34 @@
 <a href="#parameters"><svg><use href="#table"/></svg>完整参数</a>
 </nav>
 <div class="tools">
+<span id="fresh" role="status">正在读取公开榜单</span>
 <label class="find"><svg><use href="#search"/></svg><input id="query" type="search" autocomplete="off" placeholder="名称、代码、行业" aria-label="查找前十名中的股票或行业"><kbd>/</kbd></label>
 <button id="reload" class="primary" aria-label="刷新三榜"><svg><use href="#refresh"/></svg><span>刷新</span></button>
+<button id="theme" title="切换深色模式" aria-label="切换深色模式"><svg><use href="#moon"/></svg></button>
 </div>
 </header></div>
 <main id="overview" class="wrap">
 <div class="toolbar">
 <div class="dates">
-<label class="date" title="按信号日查找历史榜单"><svg><use href="#calendar"/></svg><span id="day">最新名单</span><input type="date" id="pick" aria-label="选择信号日"></label>
+<label class="date" title="按信号日查找历史榜单"><svg><use href="#calendar"/></svg><small>D 信号</small><span id="day">最新名单</span><input type="date" id="pick" aria-label="选择信号日"></label>
 <button id="latest" hidden>回到最新</button><div id="dates"></div>
 </div>
 <div class="filters"><button id="duplicates" aria-pressed="false"><svg><use href="#overlap"/></svg>同日重合 <b>—</b></button>
 <div class="seg" role="group" aria-label="三榜排序"><button data-sort="profit" aria-pressed="true">盈利前十</button><button data-sort="promo" aria-pressed="false">晋级前十</button></div></div>
 </div>
 <p id="notice" role="status" hidden></p>
-<div id="anchors"></div>
+<div id="activeFilters" hidden><span></span><button id="clear"><svg><use href="#reset"/></svg>清除筛选</button></div>
+<div id="anchors" aria-label="切换榜单"></div>
 <div id="boards" aria-label="三榜同屏"></div>
-<div class="guide"><span>点击股票查看全部参数与原榜说明</span><span id="fresh" aria-live="polite">正在读取公开榜单</span></div>
+<div class="guide"><span>点击股票查看全部参数和原榜说明</span><span>🔥 DC30 盈利、晋级均在前十</span><span id="mobileFresh"></span></div>
 <section id="parameters">
 <div class="param-head"><h2>完整参数</h2><span>保留原榜各列 · 可横向滑动</span><button id="export"><svg><use href="#download"/></svg>导出 CSV</button></div>
 <div id="tables"></div>
 </section>
 <footer><span>数据来自 DC20 正式版、DC20 全池版与 DC30 公开榜单。时间均为北京时间。</span><span>榜单和收益仅用于研究与模拟，不代表实际成交。</span></footer>
 </main>
-<dialog id="detail" aria-labelledby="detailname"><form method="dialog"><button aria-label="关闭" class="close"><svg><use href="#close"/></svg></button></form><div id="inside"></div></dialog>
+<dialog id="detail" aria-labelledby="detailname">
+<div class="rail"><button data-step="-1" title="上一只（←）" aria-label="上一只"><svg class="back"><use href="#next"/></svg></button><span id="position"></span><button data-step="1" title="下一只（→）" aria-label="下一只"><svg><use href="#next"/></svg></button><button id="dismiss" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button></div>
+<div id="inside"></div></dialog>
 <noscript>请启用 JavaScript 查看三榜，或直接打开 <a href="/DC20/">正式版</a>、<a href="/DC20/full-pool/">全池版</a>、<a href="/DC30/">DC30</a>。</noscript>
 </body></html>
