@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>三榜联看 · DC20 / DC30</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="boards.css?v=3">
-<script defer src="boards.js?v=3"></script>
+<link rel="stylesheet" href="boards.css?v=4">
+<script defer src="boards.js?v=4"></script>
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -53,11 +53,12 @@
 <div class="filters"><button id="duplicates" aria-pressed="false"><svg><use href="#overlap"/></svg>同日重合 <b>—</b></button>
 <div class="seg" role="group" aria-label="三榜排序"><button data-sort="profit" aria-pressed="true">盈利前十</button><button data-sort="promo" aria-pressed="false">晋级前十</button></div></div>
 </div>
+<div id="mobileFresh" role="status"></div>
 <p id="notice" role="status" hidden></p>
 <div id="activeFilters" hidden><span></span><button id="clear"><svg><use href="#reset"/></svg>清除筛选</button></div>
 <div id="anchors" aria-label="切换榜单"></div>
 <div id="boards" aria-label="三榜同屏"></div>
-<div class="guide"><span>点击股票查看全部参数和原榜说明</span><span>🔥 DC30 盈利、晋级均在前十</span><span id="mobileFresh"></span></div>
+<div class="guide"><span>点击股票查看全部参数和原榜说明</span><span>🔥 DC30 盈利、晋级均在前十</span></div>
 <section id="parameters">
 <div class="param-head"><h2>完整参数</h2><span>保留原榜各列 · 可横向滑动</span><button id="export"><svg><use href="#download"/></svg>导出 CSV</button></div>
 <div id="tables"></div>

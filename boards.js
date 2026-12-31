@@ -1,5 +1,5 @@
 'use strict';
-// Only public, same-origin, rendered tables. Keep each edition's cells and dates separate.
+// The site snapshot and direct readers use the same public tables, one per edition.
 const $ = id => document.getElementById(id);
 const qs = (root,selector) => root?.querySelector(selector);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -53,6 +53,18 @@ function tips(el){
 }
 function readTable(doc,b){
   const dc=b.key==='dc30';
+  // The full-pool page paints its embedded seed before checking the live feed.
+  // A stable DOM, including an offline backup, is not evidence of a successful read.
+  if(b.key==='full'&&doc.documentElement.dataset.stream!=='verified'){
+    const mode=doc.documentElement.dataset.stream;
+    if(mode==='backup'||mode==='update'||(!mode&&text(doc.getElementById('streamStatus')))){
+      b.warning='全池原榜未完成在线核验，未采用内置旧榜';
+    }
+    return null;
+  }
+  if(b.key==='formal'&&/本次网络读取失败/.test(text(doc.getElementById('footer')))){
+    b.warning='正式版原榜仅有缓存，请稍后重试';return null;
+  }
   const [d,t,u]=(dc?['D','T','U']:['signalDate','execDate','exitDate']).map(id=>norm(text(doc.getElementById(id))));
   if(!d||!t||!u||!(d<t&&t<u))return null;
   if(requested&&requested!==d){b.warning='原榜返回 '+d+'，没有显示所选日期';return null}
@@ -63,7 +75,7 @@ function readTable(doc,b){
   const body=qs(doc,dc?'#rankBody':'tbody[data-three-rank-body]');
   const head=body?.closest('table')?.tHead?.rows[0];
   if(!body||!head)return null;
-  const heads=[...head.cells].map(e=>({label:text(e),tip:tips(e)}));
+  const heads=[...head.cells].map(e=>({label:qs(e,'.deskText')?.textContent.trim()||text(e),tip:tips(e)}));
   const rows=[],ids=new Set();
   if(heads.length<(dc?10:16)||!/代码/.test(heads[0].label)||!/盈利/.test(heads[b.pr].label)||!/晋级/.test(heads[b.up].label)){
     b.warning='原榜列结构有变化，请查看原榜';return null
@@ -72,7 +84,7 @@ function readTable(doc,b){
     if(!tr.getClientRects().length)continue;
     if(tr.cells.length===1&&/(无符合|没有符合|无首板|空池|暂无候选)/.test(text(tr)))continue;
     if(tr.cells.length!==heads.length)return null;
-    const cells=[...tr.cells].map(e=>({v:text(e),tip:tips(e)}));
+    const cells=[...tr.cells].map(e=>({v:qs(e,'.rankBadge')?.textContent.trim()||text(e),tip:tips(e)}));
     const code=cells[0].v;
     if(!/^\d{6}\.(SH|SZ|BJ)$/.test(code)||ids.has(code))return null;
     ids.add(code);
@@ -93,7 +105,7 @@ function readTable(doc,b){
     }
     rows.push({code,name,labels,cells,x,risk});
   }
-  const empty=!rows.length&&/(无符合|无首板|没有符合|空池|暂无候选|无候选)/.test(text(body.closest('section')||body));
+  const empty=!rows.length&&/(无符合|无首板|没有符合|空池|暂无候选|无候选|合格首板为 0 只)/.test(text(body.closest('section')||body));
   if(!rows.length&&!empty)return null;
   const n=text(more).match(/共\s*(\d+)\s*只/);
   if(dc&&n&&Number(n[1])!==rows.length)return null;
@@ -147,7 +159,7 @@ function title(b,detail=false){
   const recorded=d?.meta?.match(/(\d{4}-\d\d-\d\d)\s+(\d\d:\d\d)/);
   const time=recorded&&recorded[1]===d.d?recorded[2]:'';
   const label=d?(b.cached?'缓存':b.loading?'同步中':query||onlyOverlap?'匹配 '+filterRows(b).length+' 只':n>10?'前十 / 共 '+n+' 只':'共 '+n+' 只'):'';
-  const stamp=d?d.d+(time?' '+time:'')+' · '+label:b.line;
+  const stamp=d?d.d+(time?' '+time:'')+' · '+label+(b.snapshot&&!b.cached?' · 快照':''):b.line;
   return '<div class="panel-title"><span class="monogram">'+icon(b.icon)+'</span><div class="heading"><h3>'+b.name+'</h3><small title="'+esc(d?.meta)+'">'+stamp+'</small></div>'+
     (!detail&&b.loading?'<span class="spin"></span>':'')+
     (b.error?'<button class="retry" data-retry="'+b.key+'">重试</button>':'')+source(b,d?.d||requested)+'</div>';
@@ -235,7 +247,7 @@ function paint(){
   qs($('duplicates'),'b').textContent=count;
   const ok=markets.filter(b=>b.data),days=[...new Set(ok.map(b=>b.data.d))].sort();
   const mixed=days.length>1;
-  const latest=days.at(-1)||requested;
+  const latest=days[days.length-1]||requested;
   $('day').textContent=requested|| (mixed?'日期不同':latest||'最新名单');
   $('pick').value=latest||'';
   $('latest').hidden=!requested;
@@ -246,10 +258,15 @@ function paint(){
   $('notice').hidden=!mixed&&(!dates||same)&&!markets.some(b=>b.error);
   $('notice').textContent=(mixed||dates&&!same?'各榜交易日不同，请以各自日期为准。':'')+(markets.some(b=>b.error)?'部分榜单读取未完成，请单独重试。':'');
   $('reload').classList.toggle('busy',loading);
-  const times=ok.filter(b=>!b.cached).map(b=>b.readAt);
+  $('reload').setAttribute('aria-busy',String(loading));
+  const confirmed=ok.filter(b=>!b.cached&&!b.error&&!b.loading);
+  const snapshots=confirmed.filter(b=>b.snapshot);
+  const when=snapshots.length?shortTime(Math.min(...snapshots.map(b=>b.readAt))):confirmed.length?fmtTime(Math.max(...confirmed.map(b=>b.readAt))):'';
   $('fresh').dataset.state=loading?'loading':all?'ok':'warning';
-  $('fresh').textContent=loading?'正在同步榜单':!times.length?'本轮未能更新':(all?'三榜已读取':'部分读取完成')+'  '+fmtTime(Math.max(...times));
-  $('fresh').title='北京时间 · 页面读取时间，行情更新以各榜为准';
+  $('fresh').textContent=loading?'正在同步榜单 '+confirmed.length+'/3':!confirmed.length?'本轮未能更新':
+    (all?'三榜已读取':'部分读取完成')+' · '+(snapshots.length?'站内快照 ':'原榜 ')+when;
+  $('fresh').title='北京时间 · 站内快照显示最早采集时间，原榜显示读取时间。信号日以各榜为准';
+  $('mobileFresh').dataset.state=$('fresh').dataset.state;
   $('mobileFresh').textContent=$('fresh').textContent;
   $('activeFilters').hidden=!query&&!onlyOverlap;
   const num=new Set(ok.flatMap(b=>filterRows(b).map(r=>matchKey(b,r)))).size;
@@ -305,7 +322,7 @@ function showDetail(key,code,day){
   const metrics='<div class="key-metrics"><span>'+(key==='dc30'?'预计净收益':'Ridge 原分')+
     ' · 盈 '+esc(r.cells[b.pr].v)+'<strong class="'+(key==='dc30'?tsClass(score):'')+'">'+esc(score)+'</strong></span>'+
     '<span>晋级概率 · 晋 '+esc(r.cells[b.up].v)+'<strong>'+esc(r.cells[b.up+1].v)+'</strong></span></div>';
-  $('inside').innerHTML='<div class="drawer '+key+'"><div class="eyebrow">'+esc(r.cells[b.industry].v)+'　·　信号日 '+d.d+(b.cached?'　缓存':'')+'</div>'+
+  $('inside').innerHTML='<div class="drawer '+key+'"><div class="eyebrow">'+esc(r.cells[b.industry].v)+'　·　信号日 '+d.d+(b.cached?'　缓存':b.snapshot?'　站内快照':'')+'</div>'+
     '<h2 id="detailname">'+esc(r.name)+' <small>'+esc(code)+'</small></h2>'+
     '<div class="drawer-days">T　'+d.t+'　　T+1　'+d.u+'</div>'+metrics+
     (peers.length>1?'<div class="peer">'+peers.map(p=>'<button aria-pressed="'+(p.key===key)+'" data-board="'+p.key+'" data-code="'+code+'">'+p.name+(p.key==='dc30'?'':'<small>'+esc(p.data.rows.find(x=>x.code===code).cells[2].v)+'</small>')+'</button>').join('')+'</div>':'')+
@@ -321,23 +338,83 @@ function step(delta){
   const idx=list.findIndex(r=>r.code===code),r=list[idx+delta];
   if(idx>=0&&r){showDetail(key,r.code);$('detail').scrollTop=0}
 }
-function refreshOne(b){
+// Never promote a pre-fix v2 entry: it may be the embedded full-pool seed.
+const cacheKey=b=>'quant.board.v3.'+b.key;
+function validCopy(b,copy){
+  if(!copy||copy.key!==b.key||!Number.isFinite(copy.time)||copy.time>Date.now()+300000||
+      Date.now()-copy.time>7*864e5)return false;
+  const {d,t,u,heads,rows,meta}=copy.data||{};
+  if(![d,t,u].every(v=>typeof v==='string'&&dateRE.test(v))||!(d<t&&t<u)||
+      typeof meta!=='string'||!Array.isArray(heads)||heads.length<(b.key==='dc30'?10:16)||
+      !heads.every(h=>typeof h?.label==='string'&&typeof h.tip==='string')||
+      !/代码/.test(heads[0].label)||!/盈利/.test(heads[b.pr].label)||!/晋级/.test(heads[b.up].label)||
+      !Array.isArray(rows))return false;
+  const seen=new Set();
+  for(const r of rows){
+    if(typeof r?.code!=='string'||!/^\d{6}\.(SH|SZ|BJ)$/.test(r.code)||seen.has(r.code)||
+        typeof r.name!=='string'||!r.name||!Number.isInteger(r.risk)||r.risk<0||r.risk>5||
+        !Array.isArray(r.labels)||!r.labels.every(v=>typeof v==='string')||
+        !Array.isArray(r.cells)||r.cells.length!==heads.length||
+        !r.cells.every(c=>typeof c?.v==='string'&&typeof c.tip==='string')||r.cells[0].v!==r.code)return false;
+    seen.add(r.code);
+  }
+  return true;
+}
+async function siteSnapshot(){
+  const ctrl=new AbortController();
+  const timeout=setTimeout(()=>ctrl.abort(),4500);
+  try{
+    const response=await fetch('latest.json?v='+Date.now(),{
+      cache:'no-store',credentials:'omit',signal:ctrl.signal,redirect:'error'
+    });
+    if(!response.ok)return;
+    const packet=await response.json();
+    if(packet.version===1)return packet.boards;
+  }catch{}finally{clearTimeout(timeout)}
+}
+function remember(b){
+  if(requested)return;
+  try{localStorage.setItem(cacheKey(b),JSON.stringify({key:b.key,time:b.readAt,data:b.data}))}catch{}
+}
+function useCopy(b,copy,cached){
+  if(!validCopy(b,copy)||b.data?.d>copy.data.d||
+      (b.data?.d===copy.data.d&&b.readAt>copy.time))return false;
+  b.data=copy.data;b.readAt=copy.time;b.cached=cached;b.snapshot=!cached;
+  return true;
+}
+// Check the small site file on every visit. Force a direct read for manual refresh,
+// older snapshots and periods when a new list or a closing result may be due.
+function currentSnapshot(b){
+  const age=Date.now()-b.readAt;
+  if(age<=300000)return true;
+  const beijing=new Date(Date.now()+8*3600000).toISOString();
+  return age<12*3600000&&b.data.d<=beijing.slice(0,10)&&beijing<b.data.t+'T15:00'&&
+    !b.data.rows.some(r=>r.x==='missing'||r.x==='loading');
+}
+function refreshOne(b,packet,force=true){
   b.abort?.();
-  b.error=''; b.warning=''; b.loading=true;
-  const cache='quant.board.v2.'+b.key;
-  if(requested||b.data?.d!==b.previousDay)b.data=null;
-  if(!requested&&!b.data){
-    try{
-      const prior=JSON.parse(localStorage.getItem(cache));
-      if(prior&&Number.isFinite(prior.time)&&Date.now()-prior.time<7*864e5&&
-         [prior.data.d,prior.data.t,prior.data.u].every(v=>typeof v==='string'&&dateRE.test(v))&&
-         prior.data.heads.length>=(b.key==='dc30'?10:16)&&prior.data.rows.every(row=>/^\d{6}\.(SH|SZ|BJ)$/.test(row.code)&&
-         Number.isFinite(row.risk)&&Array.isArray(row.labels)&&row.cells.length===prior.data.heads.length)){
-        b.data=prior.data;b.readAt=prior.time;
-      }
-    }catch{}
+  b.error='';b.warning='';b.loading=true;b.snapshot=false;
+  if(!requested){
+    try{useCopy(b,JSON.parse(localStorage.getItem(cacheKey(b))),true)}catch{}
   }
   b.cached=!!b.data;
+  let cancelled=false;
+  b.abort=()=>{cancelled=true};
+  if(!packet){readOriginal(b);return}
+  packet.then(boards=>{
+    if(cancelled)return;
+    const copy=boards?.[b.key];
+    if(useCopy(b,copy,false)){
+      remember(b);
+      if(!force&&currentSnapshot(b)){
+        b.loading=false;paint();return;
+      }
+      paint();
+    }
+    readOriginal(b);
+  });
+}
+function readOriginal(b){
   const frame=document.createElement('iframe');
   frame.className='reader';frame.inert=true;frame.tabIndex=-1;
   frame.setAttribute('aria-hidden','true');
@@ -345,51 +422,57 @@ function refreshOne(b){
   const url=new URL(link(b,requested),location.origin);
   url.searchParams.set('page',Date.now());
   frame.src=url.href;
-  let last='',handle,closing,stable=0,done=false;
+  let last='',handle,closing,changed=0,done=false;
   function stop(){
-    done=true;clearInterval(handle);clearTimeout(closing);frame.remove();
+    done=true;clearInterval(handle);clearTimeout(closing);
+    frame.removeEventListener('load',read);frame.remove();b.abort=null;
   }
   b.abort=stop;
-  function fail(){
+  function finish(message=''){
     if(done)return;
-    if(!b.data||b.cached)b.error=b.warning||'原榜读取超时，请重试';
-    b.loading=false;stop();paint();
+    b.loading=false;b.error=message;
+    if(message&&b.data)b.cached=true;
+    stop();paint();
   }
   function read(){
     if(done)return;
     try{
       const doc=frame.contentDocument;
       if(!doc||!doc.body)return;
+      b.warning='';
       const data=readTable(doc,b);
-      if(!data)return;
-      if(!requested&&b.data?.d>data.d){b.warning='原榜日期早于上次读取，暂保留缓存';return}
+      if(!data){
+        if(b.warning)finish(b.warning);
+        return;
+      }
+      if(!requested&&b.data?.d>data.d){
+        finish('原榜日期早于上次读取，已保留较新数据');return;
+      }
+      // Allow asynchronous risk, industry and result cells to settle before
+      // replacing a usable copy or writing to local storage.
       const sig=JSON.stringify(data);
       if(sig===last){
-        if(!stable)stable=Date.now();
-        if(b.loading&&Date.now()-stable>1600&&!data.rows.some(r=>r.x==='loading')){
-          b.loading=false;paint();
+        if(Date.now()-changed>=1800&&!data.rows.some(r=>r.x==='loading'||r.cells.some(c=>c.v==='读取中'))){
+          b.data=data;b.readAt=Date.now();b.cached=false;b.snapshot=false;
+          remember(b);finish();
         }
         return;
       }
-      last=sig;stable=0;
-      b.data=data;b.readAt=Date.now();b.cached=false;b.error='';
-      if(!requested){
-        b.previousDay=data.d;
-        try{localStorage.setItem(cache,JSON.stringify({data,time:b.readAt}))}catch{}
-      }
-      paint();
+      last=sig;changed=Date.now();
+      if(!b.data){b.data=data;b.readAt=changed;paint()}
     }catch{b.warning='原榜字段未就绪，请稍后重试'}
   }
   frame.addEventListener('load',read);
   document.body.append(frame);
-  handle=setInterval(read,650);
-  closing=setTimeout(fail,42000);
+  handle=setInterval(read,700);
+  closing=setTimeout(()=>finish(b.warning||'原榜读取超时，请重试'),45000);
 }
-function refresh(){
+function refresh(force=false){
   lastRefresh=Date.now();
   if($('detail').open)$('detail').close();
   focused=null;
-  for(const b of markets)refreshOne(b);
+  const packet=requested?null:siteSnapshot();
+  for(const b of markets)refreshOne(b,packet,force);
   paint();
 }
 function selectDay(day){
@@ -398,7 +481,7 @@ function selectDay(day){
   const url=new URL(location.href);
   if(day)url.searchParams.set('day',day);else url.searchParams.delete('day');
   history.replaceState(null,'',url);
-  for(const b of markets){b.data=null;b.previousDay=null}
+  for(const b of markets){b.data=null;b.readAt=0}
   refresh();
 }
 function exportCSV(){
@@ -412,7 +495,7 @@ function exportCSV(){
     if(!b.data||!filterRows(b).length)continue;
     const {d,t,u,heads}=b.data;
     add(['榜单','信号日','竞价日','退出日','读取状态',...heads.map(h=>h.label)]);
-    for(const r of filterRows(b))add([b.name,d,t,u,b.cached?'缓存':'原榜',...r.cells.map(c=>c.v)]);
+    for(const r of filterRows(b))add([b.name,d,t,u,b.cached?'缓存':b.snapshot?'站内快照':'原榜',...r.cells.map(c=>c.v)]);
     lines.push('');
   }
   if(!lines.length)return;
@@ -437,7 +520,7 @@ $('export').onclick=exportCSV;
 $('pick').max=stamp();
 $('pick').onchange=e=>selectDay(e.target.value);
 $('latest').onclick=()=>selectDay('');
-$('reload').onclick=refresh;
+$('reload').onclick=()=>refresh(true);
 $('detail').onclose=()=>{focused=null};
 $('detail').onclick=e=>{if(e.target===$('detail'))$('detail').close()};
 document.addEventListener('click',e=>{
@@ -456,7 +539,7 @@ document.addEventListener('click',e=>{
   }
   if(a){showDetail(a.dataset.board,a.dataset.code);$('detail').scrollTop=0}
   if(sort){order=sort.dataset.sort;compareOpen=false;paint()}
-  if(retry){refreshOne(markets.find(b=>b.key===retry.dataset.retry));paint()}
+  if(retry){refreshOne(markets.find(b=>b.key===retry.dataset.retry),requested?null:siteSnapshot());paint()}
 });
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
@@ -501,6 +584,13 @@ window.addEventListener('resize',()=>{
   document.querySelectorAll('.scroll').forEach(updatePan);
   comparison();nav();
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!requested&&!focused&&Date.now()-lastRefresh>180000)refresh()});
+function resume(reconnected=false){
+  if(document.hidden||focused||requested)return;
+  const elapsed=Date.now()-lastRefresh;
+  if(elapsed>=60000||((reconnected||markets.some(b=>b.error))&&elapsed>=1500))refresh();
+}
+document.addEventListener('visibilitychange',()=>resume());
+window.addEventListener('pageshow',e=>{if(e.persisted)resume(true)});
+window.addEventListener('online',()=>resume(true));
 setInterval(()=>{if(!document.hidden&&!requested&&!focused&&Date.now()-lastRefresh>295000)refresh()},30000);
 refresh();
