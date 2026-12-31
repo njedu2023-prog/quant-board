@@ -133,6 +133,10 @@ function tag(r){
 function riskBadge(r){
   return '<span class="risk risk'+r.risk+'">'+esc(r.cells[2].v||'—')+'</span>';
 }
+function scoreLabel(b){
+  if(b.key!=='dc30')return 'Ridge 原分';
+  return b.data?.heads[b.pr+1].label.includes('参考分')?'参考分':'预计净收益';
+}
 function metric(b,r){
   const is30=b.key==='dc30',v=r.cells[b.pr+1].v;
   const prob=r.cells[b.up+1].v,pct=/%$/.test(prob)?parseFloat(prob):0;
@@ -142,7 +146,7 @@ function metric(b,r){
   const secondary='<small>'+otherName+' '+esc(other)+'</small>';
   const bar='<i><em style="width:'+Math.max(0,Math.min(100,pct||0))+'%"></em></i>';
   const description=[r.name,r.code,'盈 '+r.cells[b.pr].v,'晋 '+r.cells[b.up].v,
-    is30?'预计净收益':'Ridge 原分',v,'晋级概率',prob,is30?r.cells[8].v:r.cells[2].v,
+    scoreLabel(b),v,'晋级概率',prob,is30?r.cells[8].v:r.cells[2].v,
     !is30&&r.x!=='outside'?'X3 '+r.cells[3].v:'','查看全部参数'].join(' ');
   const last= is30?'<span class="change '+tsClass(r.cells[8].v)+'">'+esc(r.cells[8].v)+'</span>':
     riskBadge(r)+tag(r);
@@ -159,8 +163,9 @@ function title(b,detail=false){
   const recorded=d?.meta?.match(/(\d{4}-\d\d-\d\d)\s+(\d\d:\d\d)/);
   const time=recorded&&recorded[1]===d.d?recorded[2]:'';
   const label=d?(b.cached?'缓存':b.loading?'同步中':query||onlyOverlap?'匹配 '+filterRows(b).length+' 只':n>10?'前十 / 共 '+n+' 只':'共 '+n+' 只'):'';
-  const stamp=d?d.d+(time?' '+time:'')+' · '+label+(b.snapshot&&!b.cached?' · 快照':''):b.line;
-  return '<div class="panel-title"><span class="monogram">'+icon(b.icon)+'</span><div class="heading"><h3>'+b.name+'</h3><small title="'+esc(d?.meta)+'">'+stamp+'</small></div>'+
+  const stamp=d?d.d+(time?' '+time:'')+' · '+label:b.line;
+  const badge=b.snapshot&&!b.cached?'<span class="snapshot">站内快照</span>':'';
+  return '<div class="panel-title"><span class="monogram">'+icon(b.icon)+'</span><div class="heading"><h3>'+b.name+badge+'</h3><small title="'+esc(d?.meta)+'">'+stamp+'</small></div>'+
     (!detail&&b.loading?'<span class="spin"></span>':'')+
     (b.error?'<button class="retry" data-retry="'+b.key+'">重试</button>':'')+source(b,d?.d||requested)+'</div>';
 }
@@ -200,7 +205,7 @@ function blank(b){
 }
 function summary(b){
   const rows=filterRows(b),is30=b.key==='dc30';
-  const cols='<div class="qhead"><span>名次</span><span>股票 / 代码</span><span>'+(is30?'预计净收益':'Ridge 原分')+'</span><span>晋级概率</span><span>'+(is30?'T 日涨跌':'风险等级')+'</span></div>';
+  const cols='<div class="qhead"><span>名次</span><span>股票 / 代码</span><span>'+(scoreLabel(b))+'</span><span>晋级概率</span><span>'+(is30?'T 日涨跌':'风险等级')+'</span></div>';
   let note=b.error?'<p class="caution">'+esc(b.error)+'</p>':'';
   if(b.data&&b.cached)note+='<p class="caution">缓存于 '+esc(shortTime(b.readAt))+'，尚未确认最新数据</p>';
   const d=b.data;
@@ -235,6 +240,9 @@ function updatePan(sc){
   group.lastElementChild.disabled=sc.scrollLeft>=limit-2;
 }
 function paint(){
+  // The native close event arrives later. A pending refresh or filter change
+  // must not reopen a dialog that the user already dismissed.
+  if(focused&&!$('detail').open)focused=null;
   const active=document.activeElement.closest?.('[data-code]');
   maps=new Map();
   for(const b of markets)for(const r of topRows(b)){
@@ -319,7 +327,7 @@ function showDetail(key,code,day){
       (notes.length?'<details><summary>原榜说明</summary><p>'+esc(notes.join('\n'))+'</p></details>':'')+'</div>';
   }).join('');
   const score=r.cells[b.pr+1].v;
-  const metrics='<div class="key-metrics"><span>'+(key==='dc30'?'预计净收益':'Ridge 原分')+
+  const metrics='<div class="key-metrics"><span>'+(scoreLabel(b))+
     ' · 盈 '+esc(r.cells[b.pr].v)+'<strong class="'+(key==='dc30'?tsClass(score):'')+'">'+esc(score)+'</strong></span>'+
     '<span>晋级概率 · 晋 '+esc(r.cells[b.up].v)+'<strong>'+esc(r.cells[b.up+1].v)+'</strong></span></div>';
   $('inside').innerHTML='<div class="drawer '+key+'"><div class="eyebrow">'+esc(r.cells[b.industry].v)+'　·　信号日 '+d.d+(b.cached?'　缓存':b.snapshot?'　站内快照':'')+'</div>'+
@@ -521,7 +529,7 @@ $('pick').max=stamp();
 $('pick').onchange=e=>selectDay(e.target.value);
 $('latest').onclick=()=>selectDay('');
 $('reload').onclick=()=>refresh(true);
-$('detail').onclose=()=>{focused=null};
+$('detail').onclose=()=>{if(!$('detail').open)focused=null};
 $('detail').onclick=e=>{if(e.target===$('detail'))$('detail').close()};
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-code]'),sort=e.target.closest('[data-sort]'),retry=e.target.closest('[data-retry]');
